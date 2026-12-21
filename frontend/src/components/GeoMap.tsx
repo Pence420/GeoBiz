@@ -310,6 +310,13 @@ export function GeoMap({
         },
       });
       map.addLayer({
+        id: "analysis-inner-ring",
+        type: "line",
+        source: "selection",
+        filter: ["==", ["get", "kind"], "inner"],
+        paint: { "line-color": "#23492f", "line-width": 2, "line-dasharray": [3, 3] },
+      });
+      map.addLayer({
         id: "analysis-point",
         type: "circle",
         source: "selection",
@@ -720,6 +727,12 @@ function selectionData(
         type: "Feature",
         properties: { kind: "radius" },
         geometry: { type: "Polygon", coordinates: [coordinates] },
+      },
+      {
+        type: "Feature",
+        properties: { kind: "inner" },
+        geometry: { type: "LineString", coordinates: coordinates.map(([lng, lat]) =>
+          [(lng + location.longitude) / 2, (lat + location.latitude) / 2]) },
       },
       {
         type: "Feature",

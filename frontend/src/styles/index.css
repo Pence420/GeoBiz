@@ -117,6 +117,12 @@ main { padding: 18px; background: #f1f5ee; }
 
 .locations-panel, .score-card, .candidate-card, .metric-card, .factor-card, .population-card, .method-card { background: #fff; border: 1px solid #e4e6ea; border-radius: 13px; }
 .locations-panel { margin-top: 12px; overflow: hidden; }
+.distance-profile { padding: 18px; font-size: 13px; color: var(--forest); }
+.distance-profile h2 { margin: 0; font-size: 17px; }
+.distance-profile div { display: grid; grid-template-columns: 105px 1fr 36px; gap: 8px; align-items: center; margin: 8px 0; }
+.distance-profile progress { width: 100%; min-width: 0; accent-color: #42744a; }
+.distance-profile button { background: #e5f0df; border: none; color: #24482d; padding: 10px; border-radius: 9px; cursor: pointer; overflow-wrap: anywhere; }
+.distance-profile small { display: block; margin-top: 10px; }
 .section-heading { min-height: 78px; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 15px 20px; border-bottom: 1px solid #e7e9ed; }
 h1, h2 { text-wrap: balance; }
 h2 { margin: 0; font-size: 17px; letter-spacing: -0.025em; }

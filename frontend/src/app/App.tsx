@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { NearbyEvidence } from "../components/NearbyEvidence";
+import { DistanceProfile } from "../components/DistanceProfile";
 import { DashboardShell, type ViewKey } from "../components/DashboardShell";
 import { MapControls, type LayerState } from "../components/MapControls";
 import {
@@ -388,6 +389,10 @@ export function App() {
             ) : null}
             <p className="map-hint"><span>Klik cluster untuk memperbesar, titik bisnis atau POI untuk detail, atau area lain untuk analisis ulang.</span><strong>{analysis?.containing_area.name ?? "DKI Jakarta"} · {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}</strong></p>
 
+            {!businessLoading && !businessError && mapConfig && (
+              <DistanceProfile center={location} radius={radius} businesses={businesses}
+                category={categoryLabels[category]} onInspect={setFocusedBusiness} />
+            )}
             <section className="locations-panel opportunity-panel" id="locations">
               <div className="section-heading">
                 <div><h2>Top opportunity areas</h2><p>Skor titik representatif di dalam kelurahan, bukan nilai seragam seluruh polygon.</p></div>
