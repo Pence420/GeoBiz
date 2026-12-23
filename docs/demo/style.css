@@ -1,0 +1,39 @@
+:root{color-scheme:light;background:#f4f7f0;color:#183629;font:16px/1.5 "Avenir Next",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#193b2d;color:#f1f7ed;display:flex;justify-content:space-between;align-items:center;padding:13px max(5vw,20px)}
+a{color:inherit;text-underline-offset:3px}
+.wordmark{font-size:1.45rem;font-weight:800;letter-spacing:-.04em;text-decoration:none}
+main{max-width:1500px;margin:auto;padding:0 5vw}
+.intro{padding:26px 0 20px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(1.8rem,4vw,3rem);line-height:1.13;letter-spacing:-.045em}
+.intro p{margin-top:8px;color:#405b4a}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,310px);gap:16px}
+.map-panel,aside{border:1px solid #cddacd;background:#fff;border-radius:15px;overflow:hidden}
+.toolbar{display:flex;gap:14px;align-items:end;flex-wrap:wrap;padding:12px;background:#fff}
+label{font-size:.81rem;font-weight:650}
+select{display:block;margin-top:4px;min-width:90px;padding:6px 9px;color:inherit;background:#f2f7ef;border:1px solid #b8ccbb;border-radius:5px;font:inherit}
+.density{align-self:center;display:flex;align-items:center;gap:5px}
+.map-frame{position:relative}
+canvas{width:100%;height:clamp(390px,59vh,680px);display:block;background:#dfeee9;touch-action:none;cursor:crosshair}
+.zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:5px}
+button{font:inherit;color:#173b28;cursor:pointer}
+.zoom button{min-width:38px;height:38px;border-radius:7px;border:1px solid #b8ccbb;background:white;font-weight:750;font-size:1.2rem}
+:focus-visible{outline:3px solid #156d60;outline-offset:-3px}
+.map-caption,footer,.note{font-size:.78rem;color:#405b4a}
+.map-caption{padding:9px 13px}
+aside{padding:19px}
+.tag{display:inline-block;font-size:.78rem;color:#294e39;background:#e3eee0;padding:4px 8px;border-radius:4px;margin-bottom:10px}
+#location,#scope{font-size:.85rem;color:#4e6756}
+#status{padding-top:12px}
+.total{font-size:3.1rem;font-weight:780;letter-spacing:-.05em;line-height:1.1;margin:12px 0 2px;color:#234d36}
+dl{margin:13px 0}
+dl div{display:flex;justify-content:space-between;border-top:1px solid #dce7da;padding:6px 0;font-size:.86rem}
+dt,dd{margin:0}dd{font-weight:700}
+h3{font-size:.9rem}
+ol{padding:0;list-style:none;margin:7px 0 12px}
+li button{display:flex;justify-content:space-between;gap:6px;align-items:center;border:0;border-bottom:1px solid #e4ede3;background:#f6f9f4;width:100%;text-align:left;padding:7px 8px;font-size:.82rem;overflow-wrap:anywhere}
+li button strong{white-space:nowrap}
+footer{padding:16px 0 24px}
+@media(max-width:760px){main{padding:0 16px}.workspace{grid-template-columns:1fr}canvas{height:clamp(330px,52vh,490px)}.intro{padding-top:20px}}

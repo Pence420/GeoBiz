@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Jelajahi data usaha Jakarta dan cek jarak pesaing dari lokasi pilihan.">
+    <title>GeoBiz | Demo Jakarta</title>
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./demo.js"></script>
+  </head>
+  <body>
+    <header><a class="wordmark" href="./">GeoBiz</a><a href="https://github.com/Pence420/GeoBiz">Kode di GitHub</a></header>
+    <main>
+      <div class="intro">
+        <h1>Jelajahi lokasi usaha di Jakarta</h1>
+        <p>Pilih titik di peta untuk melihat usaha sejenis di sekitarnya.</p>
+      </div>
+      <section class="workspace" aria-label="Eksplorasi lokasi">
+        <div class="map-panel">
+          <div class="toolbar">
+            <label>Kategori<select id="category"><option value="fnb">F&amp;B</option><option value="retail">Retail</option><option value="services">Services</option></select></label>
+            <label>Radius<select id="radius"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="3000">3 km</option><option value="5000">5 km</option></select></label>
+            <label class="density"><input id="density" type="checkbox" checked> Kepadatan penduduk</label>
+          </div>
+          <div class="map-frame">
+            <canvas id="map" tabindex="0" aria-label="Peta Jakarta. Klik untuk memilih titik, geser untuk berpindah, atau gunakan tombol panah untuk memindahkan titik pilihan."></canvas>
+            <div class="zoom"><button id="plus" aria-label="Perbesar">+</button><button id="minus" aria-label="Perkecil">−</button><button id="reset" aria-label="Kembali ke tampilan Jakarta">↺</button></div>
+          </div>
+          <div class="map-caption">Titik = usaha terpetakan. Warna lebih gelap = wilayah lebih padat.</div>
+        </div>
+        <aside aria-label="Hasil analisis">
+          <p class="tag">Demo berbasis snapshot</p>
+          <h2>Jarak pesaing</h2>
+          <p id="location">Jakarta</p>
+          <div id="status" role="status">Memuat snapshot…</div>
+          <div id="results" hidden>
+            <p class="total" id="total"></p><p id="scope"></p>
+            <dl><div><dt id="inner-label"></dt><dd id="inner"></dd></div><div><dt id="outer-label"></dt><dd id="outer"></dd></div></dl>
+            <h3>Usaha terdekat dalam radius</h3><ol id="nearest"></ol>
+          </div>
+          <p class="note">Jarak garis lurus. Hitungan mencakup usaha yang terpetakan di DKI Jakarta.</p>
+        </aside>
+      </section>
+      <footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>). Data penduduk 2025 melalui <a href="https://satudata.jakarta.go.id/open-data/detail?kategori=dataset&amp;page_url=data-penduduk-provinsi-dki-jakarta-menurut-jenis-kelamin-dan-rasio-jenis-kelamin">Satu Data Jakarta / Dukcapil DKI</a>. <a href="./snapshot.json">Unduh snapshot</a>.</footer>
+    </main>
+  </body>
+</html>

@@ -1,5 +1,17 @@
 # GeoBiz
 
+## Demo di browser
+
+[Buka demo GeoBiz](https://pence420.github.io/GeoBiz/demo/) untuk memilih titik
+di peta, mengganti kategori dan radius, serta melihat jumlah dan jarak usaha
+terdekat. Demo ini berjalan dengan file statis dan snapshot data Jakarta.
+Skor lokasi, pencarian alamat, dan dasbor lengkap tersedia pada versi Docker.
+
+Untuk mencoba demo secara lokal dari root repositori, jalankan
+`python3 -m http.server 4173 --bind 127.0.0.1 --directory docs` lalu buka
+`http://127.0.0.1:4173/demo/`. Untuk memperbarui snapshot, jalankan
+`node scripts/export-static-demo.mjs` saat API GeoBiz tersedia di port 8000.
+
 ## Cara cepat nyalain dan matiin (macOS + Colima)
 
 Dari Terminal, masuk ke folder proyek dulu:
