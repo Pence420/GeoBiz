@@ -1,8 +1,15 @@
+import { setupLocationSearch } from "./search.js";
+
 const element = id => document.getElementById(id);
 const canvas = element("map");
 const context = canvas.getContext("2d");
 const businessDetails = element("business-details");
 const categories = { fnb: "F&B", retail: "Retail", services: "Services" };
+const layerColors = { transport: "#245d92", commercial: "#976019", education: "#a13c50" };
+const placeTypes = {
+  station: "Halte TransJakarta", bus_stop: "Halte TransJakarta",
+  mall: "Mal", marketplace: "Pasar", school: "Sekolah", college: "Kampus", university: "Universitas",
+};
 const format = new Intl.NumberFormat("id-ID");
 const origin = [106.8272, -6.1754];
 const radians = Math.PI / 180;
@@ -10,12 +17,15 @@ const longitudeScale = Math.cos(origin[1] * radians);
 const metersPerDegree = 6371000 * radians;
 const latitudeBounds = [-6.39, -4.98];
 let selected = [...origin];
+let selectedName = "";
 let center = [...origin];
 let zoom = 1;
 let size = [0, 0];
 let scale = 1;
 let snapshot;
+let places = {};
 let highlighted;
+let highlightedLayer;
 let frame;
 const pointers = new Map();
 let press;
@@ -55,28 +65,36 @@ function distance([longitude, latitude]) {
   return 12742000 * Math.asin(Math.sqrt(Math.min(1, a)));
 }
 
-function businessType(point) {
-  return point[3].replaceAll("_", " ");
+function pointType(point) {
+  return placeTypes[point[3]] ?? point[3].replaceAll("_", " ");
 }
 
-function businessAt([x, y], hitRadius = 12) {
+function visibleLayers() {
+  return Object.entries(places).filter(([layer]) => element(layer).checked);
+}
+
+function pointAt([x, y], hitRadius = 12) {
   let nearest;
   let limit = hitRadius ** 2;
-  for (const point of snapshot.business[element("category").value]) {
-    const [px, py] = project(point);
-    if (px < 0 || px > size[0] || py < 0 || py > size[1]) continue;
-    const squaredDistance = (px - x) ** 2 + (py - y) ** 2;
-    if (squaredDistance < limit) {
-      nearest = point;
-      limit = squaredDistance;
+  const businesses = snapshot.business[element("category").value];
+  for (const [layer, points] of [[null, businesses], ...visibleLayers()]) {
+    for (const point of points) {
+      const [px, py] = project(point);
+      if (px < 0 || px > size[0] || py < 0 || py > size[1]) continue;
+      const squaredDistance = (px - x) ** 2 + (py - y) ** 2;
+      if (squaredDistance <= limit) {
+        nearest = { point, layer };
+        limit = squaredDistance;
+      }
     }
   }
   return nearest;
 }
 
-function showBusiness(point) {
+function showPoint(point, layer = null) {
   highlighted = point;
-  const type = businessType(point);
+  highlightedLayer = layer;
+  const type = pointType(point);
   const meters = format.format(Math.round(distance(point)));
   businessDetails.hidden = false;
   element("business-name").textContent = point[2] || type;
@@ -89,6 +107,7 @@ function showBusiness(point) {
 function closeBusiness() {
   if (businessDetails.contains(document.activeElement)) canvas.focus();
   highlighted = undefined;
+  highlightedLayer = undefined;
   businessDetails.hidden = true;
   render();
 }
@@ -96,6 +115,26 @@ function closeBusiness() {
 function circle(x, y, radius) {
   context.beginPath();
   context.arc(x, y, radius, 0, 2 * Math.PI);
+}
+
+function drawPlaceLayer(layer, points) {
+  const radius = Math.min(3.6, 1.2 + zoom / 2);
+  context.beginPath();
+  for (const point of points) {
+    const [x, y] = project(point);
+    if (x < 0 || x > size[0] || y < 0 || y > size[1]) continue;
+    if (layer === "transport") {
+      context.rect(x - radius, y - radius, radius * 2, radius * 2);
+    } else {
+      context.moveTo(x, y - radius);
+      context.lineTo(x + radius, layer === "education" ? y + radius : y);
+      if (layer === "commercial") context.lineTo(x, y + radius);
+      context.lineTo(x - radius, layer === "education" ? y + radius : y);
+      context.closePath();
+    }
+  }
+  context.fillStyle = layerColors[layer];
+  context.fill();
 }
 
 function render() {
@@ -144,6 +183,7 @@ function render() {
   }
   context.fillStyle = "#1c513bbb";
   context.fill();
+  for (const [layer, points] of visibleLayers()) drawPlaceLayer(layer, points);
   circle(x, y, 5);
   context.fillStyle = "#713214";
   context.fill();
@@ -166,7 +206,8 @@ function updateResults() {
   const nearby = snapshot.business[category].map(point => ({ point, meters: distance(point) }))
     .filter(item => item.meters <= radius).sort((a, b) => a.meters - b.meters);
   const inner = nearby.filter(item => item.meters <= radius / 2).length;
-  element("location").textContent = `${selected[1].toFixed(4)}, ${selected[0].toFixed(4)}`;
+  const coordinates = `${selected[1].toFixed(4)}, ${selected[0].toFixed(4)}`;
+  element("location").textContent = selectedName ? `${selectedName} · ${coordinates}` : coordinates;
   element("total").textContent = format.format(nearby.length);
   element("scope").textContent = `usaha ${categories[category]} dalam ${format.format(radius)} m`;
   element("inner-label").textContent = `0–${format.format(radius / 2)} m`;
@@ -185,12 +226,12 @@ function updateResults() {
     const button = document.createElement("button");
     const name = document.createElement("span");
     const value = document.createElement("strong");
-    name.textContent = point[2] || businessType(point);
+    name.textContent = point[2] || pointType(point);
     value.textContent = `${format.format(Math.round(meters))} m`;
     button.append(name, value);
     button.addEventListener("click", () => {
       center = point.slice(0, 2);
-      showBusiness(point);
+      showPoint(point);
       element("analyze-business").focus();
     });
     item.append(button);
@@ -209,11 +250,42 @@ function resize() {
   render();
 }
 
-function choose(point) {
+function choose(point, name = "") {
   selected = [Math.max(106.29, Math.min(107, point[0])),
     Math.max(latitudeBounds[0], Math.min(latitudeBounds[1], point[1]))];
+  selectedName = name;
   if (highlighted) closeBusiness();
   updateResults();
+}
+
+function selectSearchResult({ point, name, label }) {
+  center = point.slice(0, 2);
+  const radiusInDegrees = Number(element("radius").value) / metersPerDegree;
+  const fitZoom = Math.min(...size) * 0.36 / (scale / zoom * radiusInDegrees);
+  zoom = Math.max(1.5, Math.min(label === "Kelurahan" ? 5 : 10, fitZoom));
+  resize();
+  choose(point, name);
+  canvas.focus({ preventScroll: true });
+  canvas.scrollIntoView({ block: "nearest" });
+}
+
+async function loadPlaces() {
+  try {
+    const response = await fetch("./places.json?v=3");
+    if (!response.ok) throw new Error(`Place data returned ${response.status}`);
+    const { layers } = await response.json();
+    for (const layer of Object.keys(layerColors)) {
+      if (!Array.isArray(layers?.[layer]) || !layers[layer].length) {
+        throw new Error(`Missing points for ${layer}`);
+      }
+    }
+    return Object.fromEntries(Object.keys(layerColors).map(layer => [layer, layers[layer]]));
+  } catch (error) {
+    console.error(error);
+    element("layer-status").textContent = "Lapisan tambahan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.";
+    element("layer-status").hidden = false;
+    return {};
+  }
 }
 
 function pointerPosition(event) {
@@ -226,7 +298,7 @@ function movePointer(event) {
   const previous = pointers.get(event.pointerId);
   if (!previous) {
     if (!press && event.pointerType === "mouse") {
-      canvas.classList.toggle("over-business", Boolean(businessAt(position)));
+      canvas.classList.toggle("over-business", Boolean(pointAt(position)));
     }
     return;
   }
@@ -259,6 +331,7 @@ function finishPointer(event, canceled = false) {
 
 async function initialize() {
   if (!context) throw new Error("Canvas unavailable");
+  const pendingPlaces = loadPlaces();
   const response = await fetch("./snapshot.json");
   if (!response.ok) throw new Error(`Snapshot returned ${response.status}`);
   snapshot = await response.json();
@@ -269,7 +342,7 @@ async function initialize() {
   element("results").hidden = false;
 
   element("category").addEventListener("change", () => {
-    if (highlighted) closeBusiness();
+    if (highlighted && !highlightedLayer) closeBusiness();
     updateResults();
   });
   element("radius").addEventListener("change", updateResults);
@@ -346,8 +419,8 @@ async function initialize() {
     if (suppressClick) return;
     const position = pointerPosition(event);
     const pointerType = event.pointerType || lastPointerType;
-    const point = businessAt(position, pointerType === "touch" ? 20 : 12);
-    if (point) showBusiness(point);
+    const match = pointAt(position, pointerType === "touch" ? 20 : 12);
+    if (match) showPoint(match.point, match.layer);
     else choose(unproject(...position));
   });
   canvas.addEventListener("keydown", event => {
@@ -363,6 +436,20 @@ async function initialize() {
     event.preventDefault();
     choose(selected.map((coordinate, index) => coordinate + offset[index] * 0.002));
   });
+
+  places = await pendingPlaces;
+  for (const layer of Object.keys(places)) {
+    const checkbox = element(layer);
+    checkbox.disabled = false;
+    checkbox.addEventListener("change", () => {
+      if (highlightedLayer === layer && !checkbox.checked) closeBusiness();
+      else render();
+    });
+  }
+  setupLocationSearch({
+    snapshot, layers: places, categoryLabels: categories, typeLabel: pointType, onSelect: selectSearchResult,
+  });
+  render();
 }
 
 initialize().catch(error => {

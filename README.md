@@ -2,15 +2,19 @@
 
 ## Demo di browser
 
-[Buka demo GeoBiz](https://pence420.github.io/GeoBiz/demo/) untuk memilih titik
-di peta, mengganti kategori dan radius, serta melihat jumlah dan jarak usaha
-terdekat. Demo ini berjalan dengan file statis dan snapshot data Jakarta.
+[Buka demo GeoBiz](https://pence420.github.io/GeoBiz/demo/) untuk mencari nama
+tempat, memilih lokasi di peta, dan melihat jumlah serta jarak usaha terdekat.
+Lapisan peta menampilkan kepadatan penduduk, halte TransJakarta, mal dan pasar,
+serta sekolah dan kampus dari snapshot data Jakarta.
 Skor lokasi, pencarian alamat, dan dasbor lengkap tersedia pada versi Docker.
 
 Untuk mencoba demo secara lokal dari root repositori, jalankan
 `python3 -m http.server 4173 --bind 127.0.0.1 --directory docs` lalu buka
 `http://127.0.0.1:4173/demo/`. Untuk memperbarui snapshot, jalankan
 `node scripts/export-static-demo.mjs` saat API GeoBiz tersedia di port 8000.
+Untuk membangun ulang data lapisan, gunakan
+`PYTHONPATH=backend backend/.venv/bin/python scripts/export-static-places.py`
+dengan batas DKI, arsip GTFS, dan GeoJSON POI lokal di folder `data/`.
 
 ## Cara cepat nyalain dan matiin (macOS + Colima)
 

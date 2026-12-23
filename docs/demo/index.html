@@ -5,22 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Jelajahi data usaha Jakarta dan cek jarak pesaing dari lokasi pilihan.">
     <title>GeoBiz | Demo Jakarta</title>
-    <link rel="stylesheet" href="./style.css?v=2">
-    <script type="module" src="./demo.js?v=2"></script>
+    <link rel="stylesheet" href="./style.css?v=3">
+    <script type="module" src="./demo.js?v=3"></script>
   </head>
   <body>
     <header><a class="wordmark" href="./">GeoBiz</a><a href="https://github.com/Pence420/GeoBiz">Kode di GitHub</a></header>
     <main>
       <div class="intro">
         <h1>Jelajahi lokasi usaha di Jakarta</h1>
-        <p>Klik area kosong untuk menganalisis lokasi, atau klik titik usaha untuk melihat detailnya.</p>
+        <p>Cari nama tempat atau pilih lokasi di peta untuk melihat usaha sejenis di sekitarnya.</p>
       </div>
       <section class="workspace" aria-label="Eksplorasi lokasi">
         <div class="map-panel">
           <div class="toolbar">
+            <form class="place-search" id="place-search" role="search" aria-label="Pencarian lokasi">
+              <label class="visually-hidden" for="place-query">Cari nama tempat</label>
+              <div class="search-field">
+                <input id="place-query" type="search" placeholder="Cari tempat, mis. Blok M" autocomplete="off" enterkeyhint="search" aria-controls="place-suggestions" disabled>
+                <button id="place-submit" type="submit" disabled>Cari</button>
+              </div>
+              <div class="search-dropdown" id="place-suggestions" hidden>
+                <p id="place-feedback" role="status" hidden></p>
+                <ul id="place-matches" aria-label="Hasil pencarian lokasi"></ul>
+              </div>
+            </form>
             <label>Kategori<select id="category"><option value="fnb">F&amp;B</option><option value="retail">Retail</option><option value="services">Services</option></select></label>
             <label>Radius<select id="radius"><option value="500">500 m</option><option value="1000" selected>1 km</option><option value="2000">2 km</option><option value="3000">3 km</option><option value="5000">5 km</option></select></label>
-            <label class="density"><input id="density" type="checkbox" checked> Kepadatan penduduk</label>
+          </div>
+          <div class="map-layers" role="group" aria-label="Lapisan peta">
+            <label><input id="density" type="checkbox" checked> Kepadatan penduduk</label>
+            <label><input id="transport" type="checkbox" disabled><span class="layer-key transit-key" aria-hidden="true"></span> Halte TransJakarta</label>
+            <label><input id="commercial" type="checkbox" disabled><span class="layer-key commercial-key" aria-hidden="true"></span> Mal &amp; pasar</label>
+            <label><input id="education" type="checkbox" disabled><span class="layer-key education-key" aria-hidden="true"></span> Sekolah &amp; kampus</label>
+            <p id="layer-status" role="status" hidden></p>
           </div>
           <div class="map-frame">
             <canvas id="map" tabindex="0" aria-label="Peta Jakarta. Klik area kosong untuk memilih lokasi, atau klik titik usaha untuk membuka detail." aria-describedby="map-caption"></canvas>
@@ -34,7 +51,7 @@
             </div>
             <div class="zoom"><button id="plus" aria-label="Perbesar">+</button><button id="minus" aria-label="Perkecil">−</button><button id="reset" aria-label="Kembali ke tampilan Jakarta">↺</button></div>
           </div>
-          <div id="map-caption" class="map-caption">Geser untuk berpindah. Scroll, cubit, atau gunakan +/− untuk zoom. Klik titik hijau untuk detail usaha. Tombol panah menggeser lokasi analisis. Warna wilayah lebih gelap menandakan kepadatan lebih tinggi.</div>
+          <div id="map-caption" class="map-caption">Geser untuk berpindah. Scroll, cubit, atau gunakan +/− untuk zoom. Klik penanda untuk detail, atau area kosong untuk memilih lokasi. Warna wilayah lebih gelap menandakan kepadatan lebih tinggi.</div>
         </div>
         <aside aria-label="Hasil analisis">
           <p class="tag">Demo berbasis snapshot</p>
@@ -49,7 +66,7 @@
           <p class="note">Jarak garis lurus. Hitungan mencakup usaha yang terpetakan di DKI Jakarta.</p>
         </aside>
       </section>
-      <footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>). Data penduduk 2025 melalui <a href="https://satudata.jakarta.go.id/open-data/detail?kategori=dataset&amp;page_url=data-penduduk-provinsi-dki-jakarta-menurut-jenis-kelamin-dan-rasio-jenis-kelamin">Satu Data Jakarta / Dukcapil DKI</a>. <a href="./snapshot.json">Unduh snapshot</a>.</footer>
+      <footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>). Data penduduk 2025 melalui <a href="https://satudata.jakarta.go.id/open-data/detail?kategori=dataset&amp;page_url=data-penduduk-provinsi-dki-jakarta-menurut-jenis-kelamin-dan-rasio-jenis-kelamin">Satu Data Jakarta / Dukcapil DKI</a>. Data halte dari <a href="https://gtfs.transjakarta.co.id/files/file_gtfs.zip">GTFS PT Transportasi Jakarta</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). <a href="./snapshot.json">Unduh snapshot</a> · <a href="./places.json">Unduh data lapisan</a>.</footer>
     </main>
   </body>
 </html>
