@@ -19,6 +19,8 @@ let highlighted;
 let frame;
 const pointers = new Map();
 let press;
+let suppressClick = false;
+let lastPointerType = "mouse";
 
 function project([longitude, latitude]) {
   return [size[0] / 2 + (longitude - center[0]) * scale * longitudeScale,
@@ -57,9 +59,9 @@ function businessType(point) {
   return point[3].replaceAll("_", " ");
 }
 
-function businessAt([x, y]) {
+function businessAt([x, y], hitRadius = 12) {
   let nearest;
-  let limit = 8 ** 2;
+  let limit = hitRadius ** 2;
   for (const point of snapshot.business[element("category").value]) {
     const [px, py] = project(point);
     if (px < 0 || px > size[0] || py < 0 || py > size[1]) continue;
@@ -246,18 +248,13 @@ function movePointer(event) {
   }
 }
 
-function finishPointer(event, allowClick) {
+function finishPointer(event, canceled = false) {
   if (!pointers.has(event.pointerId)) return;
   pointers.delete(event.pointerId);
+  suppressClick ||= canceled || press.moved;
   if (pointers.size) return;
-  const clicked = allowClick && !press.moved;
   press = undefined;
   canvas.classList.remove("dragging");
-  if (!clicked) return;
-  const position = pointerPosition(event);
-  const point = businessAt(position);
-  if (point) showBusiness(point);
-  else choose(unproject(...position));
 }
 
 async function initialize() {
@@ -294,12 +291,33 @@ async function initialize() {
     resize();
     choose(origin);
   });
+  let trackpadPinch;
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
+    if (trackpadPinch && event.ctrlKey) return;
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size[1] : 1;
     const position = pointerPosition(event);
     moveCamera(position, position, Math.exp(-event.deltaY * unit / 300));
   }, { passive: false });
+  // Safari reports the trackpad pinch scale cumulatively through gesture events.
+  function changeTrackpadPinch(event) {
+    event.preventDefault();
+    if (!trackpadPinch || !Number.isFinite(event.scale) || event.scale <= 0) return;
+    const { anchor, scale: previousScale } = trackpadPinch;
+    moveCamera(anchor, anchor, event.scale / previousScale);
+    trackpadPinch.scale = event.scale;
+  }
+  canvas.addEventListener("gesturestart", event => {
+    event.preventDefault();
+    if (press?.type === "touch") return;
+    trackpadPinch = { anchor: pointerPosition(event), scale: 1 };
+  }, { passive: false });
+  canvas.addEventListener("gesturechange", changeTrackpadPinch, { passive: false });
+  canvas.addEventListener("gestureend", event => {
+    changeTrackpadPinch(event);
+    trackpadPinch = undefined;
+  }, { passive: false });
+
   canvas.addEventListener("pointerdown", event => {
     if (event.button !== 0 || pointers.size === 2) return;
     if (press && (press.type !== "touch" || event.pointerType !== "touch")) return;
@@ -307,7 +325,11 @@ async function initialize() {
     canvas.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, position);
     canvas.classList.remove("over-business");
-    if (!press) press = { start: position, type: event.pointerType, moved: false };
+    if (!press) {
+      press = { start: position, type: event.pointerType, moved: false };
+      lastPointerType = event.pointerType;
+      suppressClick = false;
+    }
     if (pointers.size === 2) {
       press.moved = true;
       canvas.classList.add("dragging");
@@ -316,10 +338,18 @@ async function initialize() {
   canvas.addEventListener("pointermove", movePointer);
   canvas.addEventListener("pointerup", event => {
     if (pointers.has(event.pointerId)) movePointer(event);
-    finishPointer(event, true);
+    finishPointer(event);
   });
-  canvas.addEventListener("pointercancel", event => finishPointer(event, false));
-  canvas.addEventListener("lostpointercapture", event => finishPointer(event, false));
+  canvas.addEventListener("pointercancel", event => finishPointer(event, true));
+  canvas.addEventListener("lostpointercapture", event => finishPointer(event, true));
+  canvas.addEventListener("click", event => {
+    if (suppressClick) return;
+    const position = pointerPosition(event);
+    const pointerType = event.pointerType || lastPointerType;
+    const point = businessAt(position, pointerType === "touch" ? 20 : 12);
+    if (point) showBusiness(point);
+    else choose(unproject(...position));
+  });
   canvas.addEventListener("keydown", event => {
     if (event.key === "Escape" && highlighted) closeBusiness();
     if (["+", "=", "-"].includes(event.key) && !event.ctrlKey && !event.metaKey) {
