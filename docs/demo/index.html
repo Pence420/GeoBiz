@@ -13,7 +13,7 @@
     <main>
       <div class="intro">
         <h1>Jelajahi lokasi usaha di Jakarta</h1>
-        <p>Pilih titik di peta untuk melihat usaha sejenis di sekitarnya.</p>
+        <p>Klik area kosong untuk menganalisis lokasi, atau klik titik usaha untuk melihat detailnya.</p>
       </div>
       <section class="workspace" aria-label="Eksplorasi lokasi">
         <div class="map-panel">
@@ -23,10 +23,18 @@
             <label class="density"><input id="density" type="checkbox" checked> Kepadatan penduduk</label>
           </div>
           <div class="map-frame">
-            <canvas id="map" tabindex="0" aria-label="Peta Jakarta. Klik untuk memilih titik, geser untuk berpindah, atau gunakan tombol panah untuk memindahkan titik pilihan."></canvas>
+            <canvas id="map" tabindex="0" aria-label="Peta Jakarta. Klik area kosong untuk memilih lokasi, atau klik titik usaha untuk membuka detail." aria-describedby="map-caption"></canvas>
+            <div id="business-details" class="business-details" hidden>
+              <button id="close-business" class="close-business" type="button" aria-label="Tutup detail usaha">×</button>
+              <div role="status" aria-atomic="true">
+                <h3 id="business-name"></h3>
+                <p id="business-description"></p>
+              </div>
+              <button id="analyze-business" class="analyze-business" type="button">Analisis dari sini</button>
+            </div>
             <div class="zoom"><button id="plus" aria-label="Perbesar">+</button><button id="minus" aria-label="Perkecil">−</button><button id="reset" aria-label="Kembali ke tampilan Jakarta">↺</button></div>
           </div>
-          <div class="map-caption">Titik = usaha terpetakan. Warna lebih gelap = wilayah lebih padat.</div>
+          <div id="map-caption" class="map-caption">Geser untuk berpindah. Scroll, cubit, atau gunakan +/− untuk zoom. Tombol panah menggeser lokasi analisis. Warna lebih gelap menandakan wilayah lebih padat.</div>
         </div>
         <aside aria-label="Hasil analisis">
           <p class="tag">Demo berbasis snapshot</p>

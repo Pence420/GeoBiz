@@ -1,6 +1,7 @@
 const element = id => document.getElementById(id);
 const canvas = element("map");
 const context = canvas.getContext("2d");
+const businessDetails = element("business-details");
 const categories = { fnb: "F&B", retail: "Retail", services: "Services" };
 const format = new Intl.NumberFormat("id-ID");
 const origin = [106.8272, -6.1754];
@@ -14,8 +15,10 @@ let zoom = 1;
 let size = [0, 0];
 let scale = 1;
 let snapshot;
-let gesture;
 let highlighted;
+let frame;
+const pointers = new Map();
+let press;
 
 function project([longitude, latitude]) {
   return [size[0] / 2 + (longitude - center[0]) * scale * longitudeScale,
@@ -27,12 +30,65 @@ function unproject(x, y) {
     center[1] - (y - size[1] / 2) / scale];
 }
 
+function moveCamera(from, to, multiplier = 1) {
+  const anchor = unproject(...from);
+  const nextZoom = Math.min(20, Math.max(0.35, zoom * multiplier));
+  scale *= nextZoom / zoom;
+  zoom = nextZoom;
+  const target = unproject(...to);
+  center = center.map((coordinate, index) => coordinate + anchor[index] - target[index]);
+  if (!frame) {
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      render();
+    });
+  }
+}
+
 function distance([longitude, latitude]) {
   const [fromLongitude, fromLatitude] = selected;
   const a = Math.sin((latitude - fromLatitude) * radians / 2) ** 2
     + Math.cos(latitude * radians) * Math.cos(fromLatitude * radians)
     * Math.sin((longitude - fromLongitude) * radians / 2) ** 2;
   return 12742000 * Math.asin(Math.sqrt(Math.min(1, a)));
+}
+
+function businessType(point) {
+  return point[3].replaceAll("_", " ");
+}
+
+function businessAt([x, y]) {
+  let nearest;
+  let limit = 8 ** 2;
+  for (const point of snapshot.business[element("category").value]) {
+    const [px, py] = project(point);
+    if (px < 0 || px > size[0] || py < 0 || py > size[1]) continue;
+    const squaredDistance = (px - x) ** 2 + (py - y) ** 2;
+    if (squaredDistance < limit) {
+      nearest = point;
+      limit = squaredDistance;
+    }
+  }
+  return nearest;
+}
+
+function showBusiness(point) {
+  highlighted = point;
+  const type = businessType(point);
+  const meters = format.format(Math.round(distance(point)));
+  businessDetails.hidden = false;
+  element("business-name").textContent = point[2] || type;
+  element("business-description").textContent = [
+    point[2] && type, `${meters} m dari lokasi analisis`,
+  ].filter(Boolean).join(" · ");
+  render();
+}
+
+function closeBusiness() {
+  if (businessDetails.contains(document.activeElement)) canvas.focus();
+  highlighted = undefined;
+  businessDetails.hidden = true;
+  render();
 }
 
 function circle(x, y, radius) {
@@ -86,19 +142,19 @@ function render() {
   }
   context.fillStyle = "#1c513bbb";
   context.fill();
-  if (highlighted) {
-    const [px, py] = project(highlighted);
-    circle(px, py, 6);
-    context.fillStyle = "#b76b34";
-    context.fill();
-    context.strokeStyle = "#fff";
-    context.stroke();
-  }
   circle(x, y, 5);
   context.fillStyle = "#713214";
   context.fill();
   context.strokeStyle = "#fff";
   context.stroke();
+  if (highlighted) {
+    const [px, py] = project(highlighted);
+    circle(px, py, 7);
+    context.stroke();
+    circle(px, py, 8.5);
+    context.strokeStyle = "#713214";
+    context.stroke();
+  }
 }
 
 function updateResults() {
@@ -127,18 +183,17 @@ function updateResults() {
     const button = document.createElement("button");
     const name = document.createElement("span");
     const value = document.createElement("strong");
-    name.textContent = point[2] || point[3].replaceAll("_", " ");
+    name.textContent = point[2] || businessType(point);
     value.textContent = `${format.format(Math.round(meters))} m`;
     button.append(name, value);
     button.addEventListener("click", () => {
-      highlighted = point;
       center = point.slice(0, 2);
-      render();
+      showBusiness(point);
+      element("analyze-business").focus();
     });
     item.append(button);
     nearest.append(item);
   }
-  highlighted = undefined;
   render();
 }
 
@@ -155,7 +210,54 @@ function resize() {
 function choose(point) {
   selected = [Math.max(106.29, Math.min(107, point[0])),
     Math.max(latitudeBounds[0], Math.min(latitudeBounds[1], point[1]))];
+  if (highlighted) closeBusiness();
   updateResults();
+}
+
+function pointerPosition(event) {
+  const rect = canvas.getBoundingClientRect();
+  return [event.clientX - rect.left, event.clientY - rect.top];
+}
+
+function movePointer(event) {
+  const position = pointerPosition(event);
+  const previous = pointers.get(event.pointerId);
+  if (!previous) {
+    if (!press && event.pointerType === "mouse") {
+      canvas.classList.toggle("over-business", Boolean(businessAt(position)));
+    }
+    return;
+  }
+
+  pointers.set(event.pointerId, position);
+  if (pointers.size === 2) {
+    const [, fixed] = [...pointers].find(([id]) => id !== event.pointerId);
+    const from = previous.map((coordinate, index) => (coordinate + fixed[index]) / 2);
+    const to = position.map((coordinate, index) => (coordinate + fixed[index]) / 2);
+    const before = Math.max(1, Math.hypot(previous[0] - fixed[0], previous[1] - fixed[1]));
+    const after = Math.max(1, Math.hypot(position[0] - fixed[0], position[1] - fixed[1]));
+    moveCamera(from, to, after / before);
+  } else {
+    const from = press.moved ? previous : press.start;
+    if (!press.moved && Math.hypot(position[0] - from[0], position[1] - from[1]) <= 5) return;
+    press.moved = true;
+    canvas.classList.add("dragging");
+    moveCamera(from, position);
+  }
+}
+
+function finishPointer(event, allowClick) {
+  if (!pointers.has(event.pointerId)) return;
+  pointers.delete(event.pointerId);
+  if (pointers.size) return;
+  const clicked = allowClick && !press.moved;
+  press = undefined;
+  canvas.classList.remove("dragging");
+  if (!clicked) return;
+  const position = pointerPosition(event);
+  const point = businessAt(position);
+  if (point) showBusiness(point);
+  else choose(unproject(...position));
 }
 
 async function initialize() {
@@ -169,12 +271,20 @@ async function initialize() {
   element("status").hidden = true;
   element("results").hidden = false;
 
-  element("category").addEventListener("change", updateResults);
+  element("category").addEventListener("change", () => {
+    if (highlighted) closeBusiness();
+    updateResults();
+  });
   element("radius").addEventListener("change", updateResults);
   element("density").addEventListener("change", render);
+  element("close-business").addEventListener("click", closeBusiness);
+  element("analyze-business").addEventListener("click", () => choose(highlighted));
+  businessDetails.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeBusiness();
+  });
   function changeZoom(multiplier) {
-    zoom = Math.min(20, Math.max(0.35, zoom * multiplier));
-    resize();
+    const midpoint = size.map(dimension => dimension / 2);
+    moveCamera(midpoint, midpoint, multiplier);
   }
   element("plus").addEventListener("click", () => changeZoom(1.45));
   element("minus").addEventListener("click", () => changeZoom(1 / 1.45));
@@ -184,32 +294,39 @@ async function initialize() {
     resize();
     choose(origin);
   });
+  canvas.addEventListener("wheel", event => {
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size[1] : 1;
+    const position = pointerPosition(event);
+    moveCamera(position, position, Math.exp(-event.deltaY * unit / 300));
+  }, { passive: false });
   canvas.addEventListener("pointerdown", event => {
-    if (gesture || event.button !== 0) return;
+    if (event.button !== 0 || pointers.size === 2) return;
+    if (press && (press.type !== "touch" || event.pointerType !== "touch")) return;
+    const position = pointerPosition(event);
     canvas.setPointerCapture(event.pointerId);
-    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, start: [...center], moved: false };
-  });
-  canvas.addEventListener("pointermove", event => {
-    if (gesture?.id !== event.pointerId) return;
-    const dx = event.clientX - gesture.x;
-    const dy = event.clientY - gesture.y;
-    if (Math.hypot(dx, dy) > 5) gesture.moved = true;
-    if (!gesture.moved) return;
-    center = [gesture.start[0] - dx / (scale * longitudeScale), gesture.start[1] + dy / scale];
-    render();
-  });
-  canvas.addEventListener("pointerup", event => {
-    if (gesture?.id !== event.pointerId) return;
-    if (!gesture.moved) {
-      const rect = canvas.getBoundingClientRect();
-      choose(unproject(event.clientX - rect.left, event.clientY - rect.top));
+    pointers.set(event.pointerId, position);
+    canvas.classList.remove("over-business");
+    if (!press) press = { start: position, type: event.pointerType, moved: false };
+    if (pointers.size === 2) {
+      press.moved = true;
+      canvas.classList.add("dragging");
     }
-    gesture = undefined;
   });
-  canvas.addEventListener("pointercancel", event => {
-    if (gesture?.id === event.pointerId) gesture = undefined;
+  canvas.addEventListener("pointermove", movePointer);
+  canvas.addEventListener("pointerup", event => {
+    if (pointers.has(event.pointerId)) movePointer(event);
+    finishPointer(event, true);
   });
+  canvas.addEventListener("pointercancel", event => finishPointer(event, false));
+  canvas.addEventListener("lostpointercapture", event => finishPointer(event, false));
   canvas.addEventListener("keydown", event => {
+    if (event.key === "Escape" && highlighted) closeBusiness();
+    if (["+", "=", "-"].includes(event.key) && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      changeZoom(event.key === "-" ? 1 / 1.45 : 1.45);
+      return;
+    }
     const offsets = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,1], ArrowDown: [0,-1] };
     const offset = offsets[event.key];
     if (!offset) return;
