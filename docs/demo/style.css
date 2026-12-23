@@ -28,11 +28,9 @@ select{display:block;margin-top:4px;min-width:90px;padding:6px 9px;color:inherit
 .map-layers{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:6px 12px;border-top:1px solid #e4ede3}
 .map-layers label{display:flex;align-items:center;gap:5px;min-height:32px;cursor:pointer}
 .map-layers input{margin:0 1px 0 0;accent-color:#247351}
-.layer-key{width:9px;height:9px}
-.transit-key{background:#245d92}
-.commercial-key{background:#976019;transform:rotate(45deg)}
-.education-key{background:#a13c50;clip-path:polygon(50% 0,100% 100%,0 100%)}
-#layer-status{width:100%;font-size:.8rem}
+#heatmap-legend{font-size:.75rem;color:#405b4a;white-space:nowrap}
+#heatmap-legend span{display:inline-block;width:54px;height:8px;margin:0 3px;border-radius:3px;background:linear-gradient(90deg,#6098a9,#6d9f62,#c57f62)}
+#place-data-status{margin-top:4px;font-size:.8rem}
 .map-frame{position:relative}
 canvas{width:100%;height:clamp(390px,59vh,680px);display:block;background:#dfeee9;touch-action:none;cursor:grab}
 canvas.over-business{cursor:pointer}

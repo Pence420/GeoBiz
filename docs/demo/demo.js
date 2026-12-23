@@ -1,3 +1,4 @@
+import { drawBusinessHeatmap } from "./heatmap.js";
 import { setupLocationSearch } from "./search.js";
 
 const element = id => document.getElementById(id);
@@ -5,7 +6,7 @@ const canvas = element("map");
 const context = canvas.getContext("2d");
 const businessDetails = element("business-details");
 const categories = { fnb: "F&B", retail: "Retail", services: "Services" };
-const layerColors = { transport: "#245d92", commercial: "#976019", education: "#a13c50" };
+const placeSources = ["transport", "commercial", "education"];
 const placeTypes = {
   station: "Halte TransJakarta", bus_stop: "Halte TransJakarta",
   mall: "Mal", marketplace: "Pasar", school: "Sekolah", college: "Kampus", university: "Universitas",
@@ -23,9 +24,7 @@ let zoom = 1;
 let size = [0, 0];
 let scale = 1;
 let snapshot;
-let places = {};
 let highlighted;
-let highlightedLayer;
 let frame;
 const pointers = new Map();
 let press;
@@ -69,31 +68,23 @@ function pointType(point) {
   return placeTypes[point[3]] ?? point[3].replaceAll("_", " ");
 }
 
-function visibleLayers() {
-  return Object.entries(places).filter(([layer]) => element(layer).checked);
-}
-
 function pointAt([x, y], hitRadius = 12) {
   let nearest;
   let limit = hitRadius ** 2;
-  const businesses = snapshot.business[element("category").value];
-  for (const [layer, points] of [[null, businesses], ...visibleLayers()]) {
-    for (const point of points) {
-      const [px, py] = project(point);
-      if (px < 0 || px > size[0] || py < 0 || py > size[1]) continue;
-      const squaredDistance = (px - x) ** 2 + (py - y) ** 2;
-      if (squaredDistance <= limit) {
-        nearest = { point, layer };
-        limit = squaredDistance;
-      }
+  for (const point of snapshot.business[element("category").value]) {
+    const [px, py] = project(point);
+    if (px < 0 || px > size[0] || py < 0 || py > size[1]) continue;
+    const squaredDistance = (px - x) ** 2 + (py - y) ** 2;
+    if (squaredDistance <= limit) {
+      nearest = point;
+      limit = squaredDistance;
     }
   }
   return nearest;
 }
 
-function showPoint(point, layer = null) {
+function showPoint(point) {
   highlighted = point;
-  highlightedLayer = layer;
   const type = pointType(point);
   const meters = format.format(Math.round(distance(point)));
   businessDetails.hidden = false;
@@ -107,7 +98,6 @@ function showPoint(point, layer = null) {
 function closeBusiness() {
   if (businessDetails.contains(document.activeElement)) canvas.focus();
   highlighted = undefined;
-  highlightedLayer = undefined;
   businessDetails.hidden = true;
   render();
 }
@@ -115,26 +105,6 @@ function closeBusiness() {
 function circle(x, y, radius) {
   context.beginPath();
   context.arc(x, y, radius, 0, 2 * Math.PI);
-}
-
-function drawPlaceLayer(layer, points) {
-  const radius = Math.min(3.6, 1.2 + zoom / 2);
-  context.beginPath();
-  for (const point of points) {
-    const [x, y] = project(point);
-    if (x < 0 || x > size[0] || y < 0 || y > size[1]) continue;
-    if (layer === "transport") {
-      context.rect(x - radius, y - radius, radius * 2, radius * 2);
-    } else {
-      context.moveTo(x, y - radius);
-      context.lineTo(x + radius, layer === "education" ? y + radius : y);
-      if (layer === "commercial") context.lineTo(x, y + radius);
-      context.lineTo(x - radius, layer === "education" ? y + radius : y);
-      context.closePath();
-    }
-  }
-  context.fillStyle = layerColors[layer];
-  context.fill();
 }
 
 function render() {
@@ -160,6 +130,8 @@ function render() {
     context.lineWidth = 0.7;
     context.stroke();
   }
+  const dots = snapshot.business[element("category").value];
+  if (element("heatmap").checked) drawBusinessHeatmap(context, dots, project, size, zoom);
   const [x, y] = project(selected);
   const radius = Number(element("radius").value) * scale / metersPerDegree;
   context.lineWidth = 1.5;
@@ -172,7 +144,6 @@ function render() {
   circle(x, y, radius / 2);
   context.stroke();
   context.setLineDash([]);
-  const dots = snapshot.business[element("category").value];
   context.beginPath();
   for (const point of dots) {
     const [px, py] = project(point);
@@ -183,7 +154,6 @@ function render() {
   }
   context.fillStyle = "#1c513bbb";
   context.fill();
-  for (const [layer, points] of visibleLayers()) drawPlaceLayer(layer, points);
   circle(x, y, 5);
   context.fillStyle = "#713214";
   context.fill();
@@ -274,16 +244,16 @@ async function loadPlaces() {
     const response = await fetch("./places.json?v=3");
     if (!response.ok) throw new Error(`Place data returned ${response.status}`);
     const { layers } = await response.json();
-    for (const layer of Object.keys(layerColors)) {
+    for (const layer of placeSources) {
       if (!Array.isArray(layers?.[layer]) || !layers[layer].length) {
         throw new Error(`Missing points for ${layer}`);
       }
     }
-    return Object.fromEntries(Object.keys(layerColors).map(layer => [layer, layers[layer]]));
+    return Object.fromEntries(placeSources.map(layer => [layer, layers[layer]]));
   } catch (error) {
     console.error(error);
-    element("layer-status").textContent = "Lapisan tambahan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.";
-    element("layer-status").hidden = false;
+    element("place-data-status").textContent = "Pencarian sementara mencakup kelurahan dan usaha. Muat ulang untuk mencoba data tempat lain.";
+    element("place-data-status").hidden = false;
     return {};
   }
 }
@@ -342,11 +312,16 @@ async function initialize() {
   element("results").hidden = false;
 
   element("category").addEventListener("change", () => {
-    if (highlighted && !highlightedLayer) closeBusiness();
+    if (highlighted) closeBusiness();
     updateResults();
   });
   element("radius").addEventListener("change", updateResults);
   element("density").addEventListener("change", render);
+  element("heatmap").addEventListener("change", event => {
+    element("heatmap-legend").hidden = !event.target.checked;
+    render();
+  });
+  element("heatmap-legend").hidden = !element("heatmap").checked;
   element("close-business").addEventListener("click", closeBusiness);
   element("analyze-business").addEventListener("click", () => choose(highlighted));
   businessDetails.addEventListener("keydown", event => {
@@ -419,8 +394,8 @@ async function initialize() {
     if (suppressClick) return;
     const position = pointerPosition(event);
     const pointerType = event.pointerType || lastPointerType;
-    const match = pointAt(position, pointerType === "touch" ? 20 : 12);
-    if (match) showPoint(match.point, match.layer);
+    const point = pointAt(position, pointerType === "touch" ? 20 : 12);
+    if (point) showPoint(point);
     else choose(unproject(...position));
   });
   canvas.addEventListener("keydown", event => {
@@ -437,17 +412,8 @@ async function initialize() {
     choose(selected.map((coordinate, index) => coordinate + offset[index] * 0.002));
   });
 
-  places = await pendingPlaces;
-  for (const layer of Object.keys(places)) {
-    const checkbox = element(layer);
-    checkbox.disabled = false;
-    checkbox.addEventListener("change", () => {
-      if (highlightedLayer === layer && !checkbox.checked) closeBusiness();
-      else render();
-    });
-  }
   setupLocationSearch({
-    snapshot, layers: places, categoryLabels: categories, typeLabel: pointType, onSelect: selectSearchResult,
+    snapshot, layers: await pendingPlaces, categoryLabels: categories, typeLabel: pointType, onSelect: selectSearchResult,
   });
   render();
 }
